@@ -259,6 +259,8 @@ def do_launch(args):
     write_profile(fresh=args.fresh)
 
     env = dict(os.environ)
+    # Firefox 161 requires this for chrome-context evaluation.
+    env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
     if args.headless:
         env["MOZ_HEADLESS"] = "1"
     argv = [
@@ -266,7 +268,7 @@ def do_launch(args):
         "--no-remote",
         "--profile", PROFILE,
         "--marionette",
-        # Required for chrome-context evaluation since Firefox 129.
+        # The same switch for older builds, from Firefox 129.
         "--remote-allow-system-access",
     ]
     if args.url:
