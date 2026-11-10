@@ -48,11 +48,6 @@
 		/* Pre-Nova address bar height. */
 		--urlbar-height: max(26px, 1.4em) !important;
 
-		/* Keep panel corners concentric with the compact menu item inset. */
-		--panel-border-radius: calc(
-			var(--panel-menuitem-border-radius) + var(--panel-menuitem-margin-inline)
-		) !important;
-
 		/* Match the app menu banners to the panel corners. */
 		:is(#appMenu-update-banner, #appMenu-fxa-sign-in-promo, #appMenu-addon-banners > .addon-banner-item) {
 			border-radius: calc(var(--panel-border-radius) - var(--panel-separator-padding-inline)) !important;
@@ -78,8 +73,8 @@
 
 		/* Account for the rows' content-box backgrounds. */
 		> .urlbarView {
-			--urlbarView-row-border-radius: calc(
-				var(--panel-menuitem-border-radius) + var(--urlbarView-row-gutter)
+			--urlbarview-row-border-radius: calc(
+				var(--panel-menuitem-border-radius) + var(--urlbarview-row-gutter)
 			) !important;
 		}
 	}
@@ -104,6 +99,8 @@
 #navigator-toolbox > #nav-bar {
 	/* Account for widget edge insets. */
 	--toolbar-padding-inline: var(--uc-widget-edge-inset);
+	--toolbar-start-edge-padding: var(--uc-widget-edge-inset) !important;
+	--toolbar-end-edge-padding: var(--uc-widget-edge-inset) !important;
 	padding-inline: var(--uc-toolbar-edge-padding) !important;
 
 	.unified-extensions-item {
@@ -289,6 +286,9 @@
 		bottom: anchor(bottom) !important;
 		left: calc(anchor(right) + var(--uc-urlbar-gap)) !important;
 		right: max(anchor(--uc-navbar-trailing left, 0px), anchor(--uc-navbar-end left, 0px)) !important;
+
+		/* The strip sits mid-row, away from the window edges. */
+		--toolbar-edge-padding: 0px !important;
 
 		#TabsToolbar-customization-target {
 			align-self: center !important;
@@ -499,14 +499,14 @@
 			--border-radius-xlarge: 8px !important;
 
 			--button-border-radius: var(--border-radius-medium) !important;
-			--input-search-border-radius: var(--input-text-border-radius) !important;
+			--input-search-border-radius: var(--input-border-radius) !important;
 			--panel-menuitem-border-radius: var(--border-radius-small) !important;
 			--popup-border-radius: var(--border-radius-medium) !important;
 
 			--urlbarview-border-radius: calc(var(--button-border-radius) + 2px) !important;
 			--urlbar-inner-border-radius: calc(var(--urlbar-border-radius) - 1px) !important;
-			--urlbarView-row-border-radius: calc(2px + var(--urlbar-inner-border-radius)) !important;
-			--urlbarView-top-pick-icon-border-radius: var(--border-radius-small) !important;
+			--urlbarview-row-border-radius: calc(2px + var(--urlbar-inner-border-radius)) !important;
+			--urlbarview-top-pick-icon-border-radius: var(--border-radius-small) !important;
 		}
 
 		panel-item {

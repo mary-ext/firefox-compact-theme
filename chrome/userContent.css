@@ -16,6 +16,13 @@
 			var(--panel-menuitem-border-radius) + var(--panel-menuitem-margin-inline)
 		) !important;
 
+		/* Firefox 161 rounds compact menu items to half their height. */
+		@media not -moz-pref("uc.tight-corners") {
+			--panel-menuitem-border-radius: calc(
+				(var(--icon-size) + 2 * var(--panel-menuitem-padding-block)) / 2
+			) !important;
+		}
+
 		.popupMenu {
 			padding-block: var(--panel-menuitem-margin-inline) !important;
 		}
@@ -48,7 +55,7 @@
 				--border-radius-xlarge: 8px !important;
 
 				--button-border-radius: var(--border-radius-medium) !important;
-				--input-search-border-radius: var(--input-text-border-radius) !important;
+				--input-search-border-radius: var(--input-border-radius) !important;
 				--panel-menuitem-border-radius: var(--border-radius-small) !important;
 				--popup-border-radius: var(--border-radius-medium) !important;
 			}
@@ -84,8 +91,8 @@
 			--border-radius-xlarge: 8px !important;
 
 			--button-border-radius: var(--border-radius-medium) !important;
-			--input-text-border-radius: var(--border-radius-medium) !important;
-			--input-search-border-radius: var(--input-text-border-radius) !important;
+			--input-border-radius: var(--border-radius-medium) !important;
+			--input-search-border-radius: var(--input-border-radius) !important;
 			--panel-menuitem-border-radius: var(--border-radius-small) !important;
 			--popup-border-radius: var(--border-radius-medium) !important;
 		}
