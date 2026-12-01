@@ -83,7 +83,7 @@ PREFS = {
 # --- Marionette ------------------------------------------------------------
 
 class Marionette:
-    def __init__(self, port=PORT, timeout=30, context="chrome", retries=30):
+    def __init__(self, port=PORT, timeout=30, context="chrome", window=None, retries=30):
         last_err = None
         for attempt in range(retries):
             sock = None
@@ -95,6 +95,8 @@ class Marionette:
                 self._read()  # Handshake.
                 self.cmd("WebDriver:NewSession", {"capabilities": {}})
                 self.cmd("Marionette:SetContext", {"value": context})
+                if window is not None:
+                    self._select_window(window, context)
                 return
             except ConnectionRefusedError:
                 if sock:
@@ -112,6 +114,32 @@ class Marionette:
                     sock.close()
                 sys.exit(f"no Marionette on {HOST}:{port} -- run './ffdebug.py launch' first")
         sys.exit(f"Marionette is busy -- another client holds the session ({last_err})")
+
+    def _select_window(self, target, original_context):
+        if original_context != "chrome":
+            self.cmd("Marionette:SetContext", {"value": "chrome"})
+        handles = self.cmd("WebDriver:GetWindowHandles")
+        chosen = None
+        if target == "last":
+            chosen = handles[-1] if handles else None
+        elif target == "private":
+            for h in handles:
+                self.cmd("WebDriver:SwitchToWindow", {"handle": h})
+                if self.js("return document.documentElement.getAttribute('privatebrowsingmode') === 'temporary';"):
+                    chosen = h
+                    break
+            if chosen is None:
+                sys.exit("no private browser window found -- run './ffdebug.py window --private' first")
+        else:
+            try:
+                idx = int(target)
+                chosen = handles[idx]
+            except (ValueError, IndexError):
+                sys.exit(f"invalid window {target!r} (have {len(handles)} window(s))")
+        if chosen is not None:
+            self.cmd("WebDriver:SwitchToWindow", {"handle": chosen})
+        if original_context != "chrome":
+            self.cmd("Marionette:SetContext", {"value": original_context})
 
     def _recv(self):
         chunk = self.sock.recv(65536)
@@ -425,13 +453,28 @@ def parse_bool_flag(text):
 
 
 def apply_state(m, *, density=None, tight_corners=None, darker_palette=None,
-                scheme=None, customizing=None, size=None):
+                scheme=None, customizing=None, bookmarks=None, vertical_tabs=None,
+                keep_popups=None, size=None):
     if density is not None:
         m.js("Services.prefs.setIntPref('browser.uidensity', arguments[0]);", DENSITIES[density])
     if tight_corners is not None:
         m.js("Services.prefs.setBoolPref('uc.tight-corners', arguments[0]);", tight_corners)
     if darker_palette is not None:
         m.js("Services.prefs.setBoolPref('uc.darker-palette', arguments[0]);", darker_palette)
+    if bookmarks is not None:
+        m.js("""
+            const [show] = arguments;
+            const val = show ? "always" : "never";
+            Services.prefs.setStringPref("browser.toolbars.bookmarks.visibility", val);
+            const bar = document.getElementById("PersonalToolbar");
+            if (bar && typeof setToolbarVisibility === "function") {
+              setToolbarVisibility(bar, val);
+            }
+        """, bookmarks)
+    if vertical_tabs is not None:
+        m.js("Services.prefs.setBoolPref('sidebar.verticalTabs', arguments[0]);", vertical_tabs)
+    if keep_popups is not None:
+        m.js("Services.prefs.setBoolPref('ui.popup.disable_autohide', arguments[0]);", keep_popups)
     if scheme is not None:
         theme_id = THEMES[scheme]
         unwrap_async(m.js_async("""
@@ -446,11 +489,10 @@ def apply_state(m, *, density=None, tight_corners=None, darker_palette=None,
     if customizing is not None:
         m.js("""
             const [enter] = arguments;
-            const win = Services.wm.getMostRecentWindow("navigator:browser");
-            if (enter && !win.document.documentElement.hasAttribute("customizing")) {
-              win.gCustomizeMode.enter();
-            } else if (!enter && win.document.documentElement.hasAttribute("customizing")) {
-              win.gCustomizeMode.exit();
+            if (enter && !document.documentElement.hasAttribute("customizing")) {
+              gCustomizeMode.enter();
+            } else if (!enter && document.documentElement.hasAttribute("customizing")) {
+              gCustomizeMode.exit();
             }
         """, customizing)
     if size is not None:
@@ -459,28 +501,34 @@ def apply_state(m, *, density=None, tight_corners=None, darker_palette=None,
 
 def get_state(m):
     return m.js("""
-        const win = Services.wm.getMostRecentWindow("navigator:browser") || window;
-        const root = win.document.documentElement;
-        const cs = win.getComputedStyle(root);
+        const root = document.documentElement;
+        const cs = window.getComputedStyle(root);
         const getBool = (name, fallback = null) => {
           try { return Services.prefs.getBoolPref(name); } catch { return fallback; }
         };
         const getInt = (name, fallback = null) => {
           try { return Services.prefs.getIntPref(name); } catch { return fallback; }
         };
+        const personal = document.getElementById("PersonalToolbar");
         return {
           version: Services.appinfo.version,
           density: getInt("browser.uidensity", 0),
           tightCorners: getBool("uc.tight-corners", false),
           darkerPalette: getBool("uc.darker-palette", false),
+          bookmarks: personal ? !personal.collapsed : false,
+          verticalTabs: getBool("sidebar.verticalTabs", false),
+          keepPopups: getBool("ui.popup.disable_autohide", false),
+          private: root.getAttribute("privatebrowsingmode") === "temporary",
           themeId: Services.prefs.getStringPref("extensions.activeThemeID", ""),
           dark: InspectorUtils.isUsedColorSchemeDark(root),
           customizing: root.hasAttribute("customizing"),
           stacked: cs.getPropertyValue("--uc-stacked").trim() === "1",
-          width: win.outerWidth,
-          height: win.outerHeight,
+          urlbarOpen: !!window.gURLBar?.view?.isOpen,
+          movingTab: !!window.gBrowser?.tabContainer?.hasAttribute("movingtab"),
+          width: window.outerWidth,
+          height: window.outerHeight,
           windows: Array.from(Services.wm.getEnumerator("navigator:browser")).length,
-          tabUrl: win.gBrowser?.selectedBrowser?.currentURI?.spec || "",
+          tabUrl: window.gBrowser?.selectedBrowser?.currentURI?.spec || "",
           chromeSheet: Services.prefs.getStringPref("ffdebug.chromeSheet", ""),
           contentSheet: Services.prefs.getStringPref("ffdebug.contentSheet", ""),
         };
@@ -636,14 +684,26 @@ def print_state(info):
     theme = THEME_NAMES.get(info["themeId"], info["themeId"] or "-")
     scheme = "dark" if info["dark"] else "light"
     flags = []
+    if info.get("private"):
+        flags.append("private")
     if info["tightCorners"]:
         flags.append("uc.tight-corners")
     if info["darkerPalette"]:
         flags.append("uc.darker-palette")
+    if info.get("bookmarks"):
+        flags.append("bookmarks")
+    if info.get("verticalTabs"):
+        flags.append("vertical-tabs")
     if info["stacked"]:
         flags.append("stacked")
     if info["customizing"]:
         flags.append("customizing")
+    if info.get("keepPopups"):
+        flags.append("keep-popups")
+    if info.get("urlbarOpen"):
+        flags.append("urlbar-open")
+    if info.get("movingTab"):
+        flags.append("movingtab")
     print(f"firefox     {info['version']}  ({info['windows']} window(s))")
     print(f"window      {info['width']}x{info['height']}  density={density}  theme={theme} ({scheme})")
     print(f"flags       {', '.join(flags) if flags else '-'}")
@@ -660,7 +720,7 @@ def do_status(args):
     print(f"profile     {PROFILE}")
     if not up:
         return
-    with Marionette() as m:
+    with Marionette(window=args.window) as m:
         print_state(get_state(m))
 
 
@@ -693,7 +753,7 @@ def do_check(args):
 # --- Theme State & UI Control ----------------------------------------------
 
 def do_state(args):
-    with Marionette() as m:
+    with Marionette(window=args.window) as m:
         apply_state(
             m,
             density=args.density,
@@ -701,6 +761,9 @@ def do_state(args):
             darker_palette=args.darker_palette,
             scheme=args.scheme,
             customizing=args.customizing,
+            bookmarks=args.bookmarks,
+            vertical_tabs=args.vertical_tabs,
+            keep_popups=args.keep_popups,
             size=args.size,
         )
         info = get_state(m)
@@ -710,48 +773,148 @@ def do_state(args):
         print_state(info)
 
 
+# Keep popups open while debugging from another window/terminal, and remember
+# whether we turned disable_autohide on so `ui close` can restore it.
+ENABLE_KEEP_POPUPS_JS = """
+    const cur = Services.prefs.getBoolPref("ui.popup.disable_autohide", false);
+    if (!cur) {
+      Services.prefs.setBoolPref("ui.popup.disable_autohide", true);
+      Services.prefs.setBoolPref("ffdebug.autohideOverridden", true);
+    }
+"""
+
+MENU_TARGETS = {
+    "tab": ("tabContextMenu", None),
+    "toolbar": ("toolbar-context-menu", "#nav-bar"),
+}
+
+
 def do_ui(args):
     action = args.action
-    with Marionette() as m:
+    with Marionette(window=args.window) as m:
         if action == "urlbar":
-            m.js("""
-                const win = Services.wm.getMostRecentWindow("navigator:browser");
-                win.gURLBar.focus();
-                win.gURLBar.startQuery({allowAutofill: false});
-            """)
-            print("urlbar opened")
+            query = args.target if args.target is not None else "about"
+            res = unwrap_async(m.js_async(ENABLE_KEEP_POPUPS_JS + """
+                const [query] = arguments;
+                window.focus();
+                gURLBar.focus();
+                gURLBar.value = query;
+                gURLBar.startQuery({searchString: query, allowAutofill: false});
+                for (let i = 0; i < 30; i++) {
+                  if (gURLBar.view.isOpen && gURLBar.panel.querySelectorAll(".urlbarView-row").length) {
+                    break;
+                  }
+                  await new Promise(r => setTimeout(r, 50));
+                }
+                const r = gURLBar.panel.getBoundingClientRect();
+                return {
+                  open: gURLBar.view.isOpen,
+                  rows: gURLBar.panel.querySelectorAll(".urlbarView-row").length,
+                  width: Math.round(r.width),
+                  height: Math.round(r.height),
+                };
+            """, query))
+            print(f"urlbar {'open' if res['open'] else 'closed'} ({res['rows']} rows, {res['width']}x{res['height']})")
         elif action == "appmenu":
-            unwrap_async(m.js_async("""
-                const win = Services.wm.getMostRecentWindow("navigator:browser");
-                await win.PanelUI.show();
+            unwrap_async(m.js_async(ENABLE_KEEP_POPUPS_JS + """
+                await PanelUI.show();
             """))
-            print("appmenu opened")
+            print("appmenu open (disable_autohide on; run 'ui close' to dismiss)")
+        elif action == "menu":
+            which = args.target or "tab"
+            popup_id, anchor_sel = MENU_TARGETS.get(which, (which.lstrip("#"), None))
+            res = unwrap_async(m.js_async(ENABLE_KEEP_POPUPS_JS + """
+                const [popupId, anchorSel] = arguments;
+                const popup = document.getElementById(popupId);
+                if (!popup) { throw new Error("No popup with id: " + popupId); }
+                const anchor = anchorSel ? document.querySelector(anchorSel) : gBrowser.selectedTab;
+                popup.openPopup(anchor, "after_start", 0, 0, popup.localName === "menupopup", false);
+                for (let i = 0; i < 20; i++) {
+                  if (popup.state === "open") { break; }
+                  await new Promise(r => setTimeout(r, 30));
+                }
+                const r = popup.getBoundingClientRect();
+                return {state: popup.state, width: Math.round(r.width), height: Math.round(r.height)};
+            """, popup_id, anchor_sel))
+            print(f"#{popup_id} {res['state']} ({res['width']}x{res['height']}; run 'ui close' to dismiss)")
+        elif action == "drag":
+            src_idx = int(args.target) if args.target is not None else 0
+            dst_idx = int(args.extra) if args.extra is not None else (1 if src_idx == 0 else 0)
+            res = m.js("""
+                const [srcIdx, dstIdx] = arguments;
+                const tabs = gBrowser.tabs;
+                if (tabs.length < 2) {
+                  throw new Error("Need at least 2 tabs to drag -- run './ffdebug.py open about:blank' first");
+                }
+                const src = tabs[srcIdx];
+                const dst = tabs[dstIdx];
+                if (!src || !dst) {
+                  throw new Error(`Invalid tab index (${srcIdx} -> ${dstIdx}, have ${tabs.length} tabs)`);
+                }
+                const r0 = src.getBoundingClientRect();
+                const r1 = dst.getBoundingClientRect();
+                const dt = new DataTransfer("dragstart", false);
+                src.dispatchEvent(new DragEvent("dragstart", {
+                  bubbles: true, cancelable: true, view: window,
+                  clientX: r0.x + r0.width / 2, clientY: r0.y + r0.height / 2,
+                  screenX: window.mozInnerScreenX + r0.x + r0.width / 2,
+                  screenY: window.mozInnerScreenY + r0.y + r0.height / 2,
+                  dataTransfer: dt,
+                }));
+                dst.dispatchEvent(new DragEvent("dragover", {
+                  bubbles: true, cancelable: true, view: window,
+                  clientX: r1.x + r1.width / 2, clientY: r1.y + r1.height / 2,
+                  screenX: window.mozInnerScreenX + r1.x + r1.width / 2,
+                  screenY: window.mozInnerScreenY + r1.y + r1.height / 2,
+                  dataTransfer: dt,
+                }));
+                window.__ffdebugDrag = {tab: src, dt};
+                return {
+                  movingtab: gBrowser.tabContainer.hasAttribute("movingtab"),
+                  toolboxMoving: gNavToolbox.hasAttribute("movingtab"),
+                  srcIdx, dstIdx,
+                };
+            """, src_idx, dst_idx)
+            print(f"dragging tab {res['srcIdx']} -> {res['dstIdx']} (movingtab={res['movingtab']}; run 'ui close' to end)")
         elif action == "customize":
             entered = m.js("""
-                const win = Services.wm.getMostRecentWindow("navigator:browser");
-                if (win.document.documentElement.hasAttribute("customizing")) {
-                  win.gCustomizeMode.exit();
+                if (document.documentElement.hasAttribute("customizing")) {
+                  gCustomizeMode.exit();
                   return false;
                 }
-                win.gCustomizeMode.enter();
+                gCustomizeMode.enter();
                 return true;
             """)
             print("customize mode entered" if entered else "customize mode exited")
         elif action == "close":
             m.js("""
-                const win = Services.wm.getMostRecentWindow("navigator:browser");
-                try { win.PanelUI.hide(); } catch {}
-                try { win.gURLBar.view.close(); win.gURLBar.blur(); } catch {}
-                if (win.document.documentElement.hasAttribute("customizing")) {
-                  win.gCustomizeMode.exit();
+                if (window.__ffdebugDrag) {
+                  try {
+                    const {tab, dt} = window.__ffdebugDrag;
+                    tab.dispatchEvent(new DragEvent("dragend", {
+                      bubbles: true, cancelable: true, view: window, dataTransfer: dt,
+                    }));
+                  } catch {}
+                  delete window.__ffdebugDrag;
                 }
-                for (const p of win.document.querySelectorAll("panel[panelopen], menupopup[open]")) {
-                  try { p.hidePopup(); } catch {}
+                try { PanelUI.hide(); } catch {}
+                try { gURLBar.view.close(); gURLBar.blur(); } catch {}
+                if (document.documentElement.hasAttribute("customizing")) {
+                  gCustomizeMode.exit();
+                }
+                for (const p of document.querySelectorAll("panel, menupopup")) {
+                  if (p.state === "open" || p.state === "showing") {
+                    try { p.hidePopup(); } catch {}
+                  }
+                }
+                if (Services.prefs.getBoolPref("ffdebug.autohideOverridden", false)) {
+                  Services.prefs.clearUserPref("ui.popup.disable_autohide");
+                  Services.prefs.clearUserPref("ffdebug.autohideOverridden");
                 }
             """)
-            print("closed popups")
+            print("closed popups and active UI states")
         elif action in ("hover", "focus", "active"):
-            if not args.selector:
+            if not args.target:
                 sys.exit(f"'ui {action}' requires a selector")
             pseudo = f":{action}"
             ok = m.js("""
@@ -760,10 +923,10 @@ def do_ui(args):
                 if (!el) { return false; }
                 InspectorUtils.addPseudoClassLock(el, pseudo);
                 return true;
-            """, args.selector, pseudo)
+            """, args.target, pseudo)
             if not ok:
-                sys.exit(f"no element matches {args.selector}")
-            print(f"locked {pseudo} on {args.selector}")
+                sys.exit(f"no element matches {args.target}")
+            print(f"locked {pseudo} on {args.target}")
         elif action == "unlock":
             count = m.js("""
                 const [sel] = arguments;
@@ -784,7 +947,7 @@ def do_ui(args):
                   }
                 }
                 return n;
-            """, args.selector)
+            """, args.target)
             print(f"cleared pseudo-class locks on {count} element(s)")
 
 
@@ -845,7 +1008,7 @@ DEFAULT_PROPS = (
 def do_inspect(args):
     props = args.props.split(",") if args.props else list(DEFAULT_PROPS)
     ctx = "content" if args.tab else "chrome"
-    with Marionette(context=ctx) as m:
+    with Marionette(context=ctx, window=args.window) as m:
         results = m.js(INSPECT_JS, args.selectors, props)
     if args.json:
         print(json.dumps(results, indent=2))
@@ -936,7 +1099,7 @@ RULES_JS = """
 
 
 def do_rules(args):
-    with Marionette() as m:
+    with Marionette(window=args.window) as m:
         results = m.js(RULES_JS, args.selector, args.pseudo, args.prop, args.tab)
     if results is None:
         sys.exit(f"no element matches {args.selector}")
@@ -974,7 +1137,7 @@ VARS_JS = """
 
 def do_vars(args):
     ctx = "content" if args.tab else "chrome"
-    with Marionette(context=ctx) as m:
+    with Marionette(context=ctx, window=args.window) as m:
         result = m.js(VARS_JS, args.selector, args.pattern)
     if result is None:
         sys.exit(f"no element matches {args.selector}")
@@ -991,9 +1154,20 @@ def do_vars(args):
 
 def do_shot(args):
     ctx = "content" if args.tab else "chrome"
-    with Marionette(context=ctx) as m:
+    with Marionette(context=ctx, window=args.window) as m:
         params = {"full": True, "hash": False}
         if args.selector:
+            if not args.tab:
+                tag = m.js("""
+                    const el = document.querySelector(arguments[0]);
+                    return el ? (el.closest("panel, menupopup")?.localName || null) : null;
+                """, args.selector)
+                if tag:
+                    print(
+                        f"warning: {args.selector} is inside a native XUL <{tag}> widget; "
+                        "Marionette screenshots only capture the main window and HTML popovers (like .urlbarView)",
+                        file=sys.stderr,
+                    )
             ref = m.element(args.selector)
             if not ref:
                 sys.exit(f"no element matches {args.selector}")
@@ -1007,7 +1181,7 @@ def do_shot(args):
 def do_eval(args):
     script = sys.stdin.read() if args.script == "-" else args.script
     ctx = "content" if args.tab else "chrome"
-    with Marionette(context=ctx) as m:
+    with Marionette(context=ctx, window=args.window) as m:
         try:
             result = m.js("return (\n" + script + "\n);")
         except RuntimeError as e:
@@ -1161,7 +1335,7 @@ def do_window(args):
 
 
 def do_resize(args):
-    with Marionette() as m:
+    with Marionette(window=args.window) as m:
         m.js("window.resizeTo(arguments[0], arguments[1]);", args.width, args.height)
         size = m.js("return {width: window.outerWidth, height: window.outerHeight};")
     print(f"{size['width']}x{size['height']}")
@@ -1171,6 +1345,10 @@ def do_resize(args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument(
+        "-w", "--window",
+        help="target browser window (index, 'private', or 'last')",
+    )
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_launch_args(sp):
@@ -1214,13 +1392,20 @@ def main():
     sp.add_argument("--darker-palette", type=parse_bool_flag)
     sp.add_argument("--scheme", choices=tuple(THEMES))
     sp.add_argument("--customizing", type=parse_bool_flag)
+    sp.add_argument("--bookmarks", type=parse_bool_flag, help="show/hide bookmarks toolbar")
+    sp.add_argument("--vertical-tabs", type=parse_bool_flag, help="toggle sidebar.verticalTabs")
+    sp.add_argument("--keep-popups", type=parse_bool_flag, help="toggle ui.popup.disable_autohide")
     sp.add_argument("--size", type=parse_size, help="resize window, e.g. 850x700")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=do_state)
 
     sp = sub.add_parser("ui", help="trigger chrome UI states or lock pseudo-classes")
-    sp.add_argument("action", choices=("urlbar", "appmenu", "customize", "close", "hover", "focus", "active", "unlock"))
-    sp.add_argument("selector", nargs="?", help="element selector for hover/focus/active/unlock")
+    sp.add_argument(
+        "action",
+        choices=("urlbar", "appmenu", "menu", "drag", "customize", "close", "hover", "focus", "active", "unlock"),
+    )
+    sp.add_argument("target", nargs="?", help="query (urlbar), menu name/id (menu), tab index (drag), or selector")
+    sp.add_argument("extra", nargs="?", help="destination tab index for 'ui drag'")
     sp.set_defaults(func=do_ui)
 
     sub.add_parser("toolbox", help="open Firefox's Browser Toolbox").set_defaults(func=do_toolbox)
