@@ -3,7 +3,7 @@
 /* Only Firefox's built-in viewer loads its stylesheet from resource://pdf.js, unlike self-hosted pdf.js. */
 
 /* Match the compact chrome panels. */
-@media -moz-pref("pdfjs.enableNova") and -moz-pref("browser.nova.enabled") {
+@media -moz-pref("pdfjs.enableNova") {
 	:root[data-toolbar-density="compact"]:has(> head > link[href="resource://pdf.js/web/viewer.css"]) {
 		--panel-menuitem-margin-inline: 4px !important;
 		--panel-menuitem-padding-block: 6px !important;
@@ -46,43 +46,41 @@
 
 /* Restore pre-Nova corner radii. */
 @-moz-document url-prefix("about:") {
-	@media -moz-pref("browser.nova.enabled") {
-		@media -moz-pref("uc.tight-corners") {
-			:root {
-				--border-radius-xsmall: 2px !important;
-				--border-radius-small: 4px !important;
-				--border-radius-medium: 8px !important;
-				--border-radius-xlarge: 8px !important;
+	@media -moz-pref("uc.tight-corners") {
+		:root {
+			--border-radius-xsmall: 2px !important;
+			--border-radius-small: 4px !important;
+			--border-radius-medium: 8px !important;
+			--border-radius-xlarge: 8px !important;
 
-				--button-border-radius: var(--border-radius-medium) !important;
-				--input-search-border-radius: var(--input-border-radius) !important;
-				--panel-menuitem-border-radius: var(--border-radius-small) !important;
-				--popup-border-radius: var(--border-radius-medium) !important;
-			}
+			--button-border-radius: var(--border-radius-medium) !important;
+			--input-search-border-radius: var(--input-border-radius) !important;
+			--panel-menuitem-border-radius: var(--border-radius-small) !important;
+			--popup-border-radius: var(--border-radius-medium) !important;
+		}
 
-			panel-item {
-				--panel-item-button-border-radius: 0px !important;
-			}
+		panel-item {
+			--panel-item-button-border-radius: 0px !important;
+		}
 
-			moz-badge {
-				--badge-border-radius: var(--border-radius-small) !important;
-			}
+		moz-badge {
+			--badge-border-radius: var(--border-radius-small) !important;
+		}
 
-			moz-page-nav {
-				--page-nav-button-border-radius: var(--button-border-radius) !important;
-				--page-nav-button-border-radius-focused: var(--border-radius-small) !important;
-			}
+		moz-page-nav {
+			--page-nav-button-border-radius: var(--button-border-radius) !important;
+			--page-nav-button-border-radius-focused: var(--border-radius-small) !important;
+		}
 
-			/* Settings */
-			.containers-identity-item {
-				--box-icon-border-radius: 0px !important;
-			}
+		/* Settings */
+		.containers-identity-item {
+			--box-icon-border-radius: 0px !important;
 		}
 	}
 }
 
 /* PDF viewer: match the chrome's tight corners rather than pre-Nova pdf.js. */
-@media -moz-pref("pdfjs.enableNova") and -moz-pref("browser.nova.enabled") {
+@media -moz-pref("pdfjs.enableNova") {
 	@media -moz-pref("uc.tight-corners") {
 		:root:has(> head > link[href="resource://pdf.js/web/viewer.css"]) {
 			--border-radius-xsmall: 2px !important;
