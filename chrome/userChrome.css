@@ -3,7 +3,7 @@
 	--uc-urlbar-gap: var(--urlbar-margin-inline);
 
 	--uc-control-size: var(--urlbar-height);
-	--uc-control-inset: var(--urlbar-padding-block);
+	--uc-control-inset: var(--urlbar-container-padding-block);
 	--uc-toolbar-height: calc(var(--uc-control-size) + 2 * var(--uc-control-inset));
 
 	--uc-widget-edge-inset: var(--toolbarbutton-padding-outer);
@@ -26,11 +26,6 @@
 	}
 	@media (width <= 900px) {
 		--uc-stacked: 1;
-	}
-
-	/* Touch density. */
-	&[uidensity="touch"] {
-		--uc-control-inset: 5px;
 	}
 }
 
@@ -80,8 +75,7 @@
 
 /* Border the open address bar view like other panels. */
 #urlbar {
-	--urlbar-background-border-open: var(--urlbar-input-container-border-width) solid
-		var(--panel-border-color) !important;
+	--urlbar-background-border-open: var(--urlbar-input-container-border-width) solid var(--panel-border-color) !important;
 	--urlbar-background-box-shadow-open: var(--popup-box-shadow) !important;
 
 	/* Let the overhang outline the open input. */
@@ -96,7 +90,6 @@
 
 #navigator-toolbox > #nav-bar {
 	/* Account for widget edge insets. */
-	--toolbar-padding-inline: var(--uc-widget-edge-inset);
 	--toolbar-start-edge-padding: var(--uc-widget-edge-inset) !important;
 	--toolbar-end-edge-padding: var(--uc-widget-edge-inset) !important;
 	padding-inline: var(--uc-toolbar-edge-padding) !important;
@@ -111,9 +104,7 @@
 /* Exclude hidden tab strips. */
 :root:not(:has(#navigator-toolbox[tabs-hidden])) {
 	--tab-min-height: var(--uc-control-size) !important;
-
-	/* Pre-Nova metrics. */
-	--tab-margin-block: 4px !important;
+	--tab-margin-block: var(--uc-control-inset) !important;
 
 	/* Reduce tab close button size */
 	#tabbrowser-tabs[orient="horizontal"] .tab-close-button {
@@ -142,9 +133,9 @@
 	}
 }
 
-/* Drop the selected tab's drop shadow. */
-#tabbrowser-tabs .tab-background {
-	box-shadow: none !important;
+/* Drop the selected tab's drop shadow (still set on native themes). */
+:root {
+	--tab-box-shadow-selected: none !important;
 }
 
 /* Built-in themes: paint the selected tab like a panel instead of Nova's gradient outline. */
@@ -156,8 +147,8 @@
 			color-mix(in srgb, var(--panel-background-color), white 6%)
 		) !important;
 
-		/* Scoped to tabs: the app menu's separator also paints the accent. */
-		:is(.tabbrowser-tab, #firefox-view-button) {
+		/* Scoped to non-container tabs: the app menu's separator and container tabs also paint the accent. */
+		:is(.tabbrowser-tab:not([usercontextid]), #firefox-view-button) {
 			--tab-border-color-accent: linear-gradient(
 				var(--panel-border-color),
 				var(--panel-border-color)
@@ -191,7 +182,6 @@
 	> :is(#nav-bar, #TabsToolbar) {
 		background: transparent !important;
 		border-top: none !important;
-		box-shadow: none !important;
 	}
 
 	> :is(#toolbar-menubar, #PersonalToolbar, #notifications-toolbar) {
@@ -220,7 +210,7 @@
 			min-width: 0 !important;
 			width: var(--uc-urlbar-width) !important;
 			margin-inline-end: auto !important;
-			anchor-name: --uc-urlbar !important;
+			anchor-name: --uc-urlbar;
 		}
 	}
 
@@ -228,12 +218,12 @@
 	#nav-bar-customization-target
 		> #urlbar-container
 		~ :not([hidden]):not(#urlbar-container ~ :not([hidden]) ~ *) {
-		anchor-name: --uc-navbar-trailing !important;
+		anchor-name: --uc-navbar-trailing;
 	}
 
 	/* Fallback anchor for an empty nav bar. */
 	> #nav-bar > #PanelUI-button {
-		anchor-name: --uc-navbar-end !important;
+		anchor-name: --uc-navbar-end;
 	}
 
 	/* #region Tab strip */
@@ -243,10 +233,12 @@
 		position-anchor: --uc-urlbar !important;
 
 		/* Track the address bar in both axes. */
-		top: anchor(top) !important;
-		bottom: anchor(bottom) !important;
-		left: calc(anchor(right) + var(--uc-urlbar-gap)) !important;
-		right: max(anchor(--uc-navbar-trailing left, 0px), anchor(--uc-navbar-end left, 0px)) !important;
+		inset-block: anchor(start) anchor(end) !important;
+		inset-inline-start: calc(anchor(end) + var(--uc-urlbar-gap)) !important;
+		inset-inline-end: max(
+			anchor(--uc-navbar-trailing start, 0px),
+			anchor(--uc-navbar-end start, 0px)
+		) !important;
 
 		/* The strip sits mid-row, away from the window edges. */
 		--toolbar-edge-padding: 0px !important;
@@ -277,23 +269,18 @@
 		@container uc-toolbox style(--uc-stacked: 1) {
 			> #TabsToolbar > .titlebar-buttonbox-container {
 				display: flex !important;
-				align-items: stretch !important;
-
-				@media (-moz-platform: macos) {
-					align-items: center !important;
-					margin-inline-end: calc(var(--uc-traffic-light-gap) - var(--uc-control-inset)) !important;
-				}
 			}
 		}
 	}
 
 	@media (-moz-platform: macos) {
-		/* Keep macOS controls in flow. */
 		> #nav-bar > .titlebar-buttonbox-container {
-			order: -1 !important;
-			align-items: center !important;
 			margin-inline: calc(-1 * var(--uc-toolbar-edge-padding))
 				calc(var(--uc-traffic-light-gap) - var(--uc-widget-edge-inset)) !important;
+		}
+
+		> #TabsToolbar > .titlebar-buttonbox-container {
+			margin-inline-end: calc(var(--uc-traffic-light-gap) - var(--uc-control-inset)) !important;
 		}
 
 		/* Override the stock inset. */
@@ -302,22 +289,9 @@
 		}
 	}
 
-	@media not (-moz-platform: macos) {
+	@media (-moz-platform: windows) {
 		> #nav-bar > .titlebar-buttonbox-container {
-			order: 100 !important;
-			align-items: stretch !important;
-		}
-
-		@media not (-moz-platform: linux) {
-			> #nav-bar > .titlebar-buttonbox-container {
-				margin-inline: var(--uc-toolbar-edge-padding) calc(-1 * var(--uc-toolbar-edge-padding)) !important;
-			}
-		}
-	}
-
-	@media (-moz-gtk-csd-reversed-placement) {
-		> #nav-bar > .titlebar-buttonbox-container {
-			order: -100 !important;
+			margin-inline: var(--uc-toolbar-edge-padding) calc(-1 * var(--uc-toolbar-edge-padding)) !important;
 		}
 	}
 }
@@ -414,17 +388,21 @@
 
 	> #nav-bar > #PanelUI-button {
 		order: 1 !important;
+		anchor-name: none;
 	}
 
 	> #nav-bar > .private-browsing-indicator-button {
 		display: flex !important;
+		anchor-name: --uc-navbar-end;
 	}
 }
 
 /* #region Tracker count */
 
 /* Drop the blocked-trackers pill when Firefox never fills in its count, e.g. after switching tabs. */
-#trust-icon-container.has-blocked-trackers:not(.breached, .insecure):has(#trust-icon-tracker-count-shortform:empty) {
+#trust-icon-container.has-blocked-trackers:not(.breached, .insecure):has(
+		#trust-icon-tracker-count-shortform:empty
+	) {
 	background-color: transparent !important;
 	padding-inline-end: var(--urlbar-icon-padding) !important;
 
@@ -443,10 +421,8 @@
 		--border-radius-medium: 8px !important;
 		--border-radius-xlarge: 8px !important;
 
-		--button-border-radius: var(--border-radius-medium) !important;
 		--input-search-border-radius: var(--input-border-radius) !important;
 		--panel-menuitem-border-radius: var(--border-radius-small) !important;
-		--popup-border-radius: var(--border-radius-medium) !important;
 
 		--urlbarview-border-radius: calc(var(--button-border-radius) + 2px) !important;
 		--urlbar-inner-border-radius: calc(var(--urlbar-border-radius) - 1px) !important;
