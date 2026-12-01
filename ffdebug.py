@@ -589,7 +589,9 @@ def do_launch(args):
 
     env = dict(os.environ)
     env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
-    if args.headless:
+    if args.headed:
+        env.pop("MOZ_HEADLESS", None)
+    else:
         env["MOZ_HEADLESS"] = "1"
     argv = [
         firefox_binary(),
@@ -1353,7 +1355,7 @@ def main():
 
     def add_launch_args(sp):
         sp.add_argument("--fresh", action="store_true", help="wipe debugprofile first")
-        sp.add_argument("--headless", action="store_true", help="run without a visible window")
+        sp.add_argument("--headed", action="store_true", help="run with a visible window")
         sp.add_argument("--url", help="page to open on startup")
         sp.add_argument("--size", type=parse_size, help="initial window size, e.g. 1280x800")
         sp.add_argument("--density", choices=tuple(DENSITIES), help="initial toolbar density")
