@@ -543,8 +543,8 @@
 			}
 		}
 
-		.tab-group-editor-panel .tab-group-editor-swatch {
-			border-radius: var(--border-radius-medium) !important;
+		.tab-group-editor-panel .tab-group-editor-swatches moz-visual-picker-item {
+			--visual-picker-item-border-radius: var(--border-radius-medium) !important;
 		}
 
 		#tab-preview-panel {
