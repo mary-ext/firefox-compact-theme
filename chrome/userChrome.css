@@ -16,17 +16,6 @@
 	--uc-traffic-light-height: 14px;
 	--uc-traffic-light-inset: calc((var(--uc-toolbar-height) - var(--uc-traffic-light-height)) / 2);
 	--uc-traffic-light-gap: var(--uc-traffic-light-inset);
-
-	/* Stacked layout. */
-	--uc-stacked: 0;
-	--uc-stacked-overlap: var(--uc-control-inset);
-
-	&[customizing] {
-		--uc-stacked: 1;
-	}
-	@media (width <= 900px) {
-		--uc-stacked: 1;
-	}
 }
 
 /* #region Widget metrics */
@@ -170,12 +159,6 @@
 /* #region Toolbar row */
 
 #navigator-toolbox:not([tabs-hidden]) {
-	display: flex;
-	flex-flow: row wrap;
-	position: relative;
-
-	container: uc-toolbox / normal;
-
 	/* One shared toolbar surface. */
 	background-color: var(--toolbox-background-color) !important;
 
@@ -184,94 +167,91 @@
 		border-top: none !important;
 	}
 
-	> :is(#toolbar-menubar, #PersonalToolbar, #notifications-toolbar) {
-		flex: 0 0 100% !important;
-	}
-
-	> #notifications-toolbar {
-		order: 99 !important;
-	}
-
 	/* Remove titlebar padding. */
 	.titlebar-spacer {
 		display: none !important;
 	}
 
-	/* #region Address bar */
-
-	> #nav-bar {
-		order: -1 !important;
-		flex: 1 1 100% !important;
-		min-width: 0 !important;
-
-		#urlbar-container {
-			/* Allow the URL bar to shrink. */
-			flex: 0 1 var(--uc-urlbar-width) !important;
-			min-width: 0 !important;
-			width: var(--uc-urlbar-width) !important;
-			margin-inline-end: auto !important;
-			anchor-name: --uc-urlbar;
-		}
-	}
-
-	/* Anchor the first visible widget after the URL bar. */
-	#nav-bar-customization-target
-		> #urlbar-container
-		~ :not([hidden]):not(#urlbar-container ~ :not([hidden]) ~ *) {
-		anchor-name: --uc-navbar-trailing;
-	}
-
-	/* Fallback anchor for an empty nav bar. */
-	> #nav-bar > #PanelUI-button {
-		anchor-name: --uc-navbar-end;
-	}
-
-	/* #region Tab strip */
-
-	> #TabsToolbar {
-		position: absolute !important;
-		position-anchor: --uc-urlbar !important;
-
-		/* Track the address bar in both axes. */
-		inset-block: anchor(start) anchor(end) !important;
-		inset-inline-start: calc(anchor(end) + var(--uc-urlbar-gap)) !important;
-		inset-inline-end: max(
-			anchor(--uc-navbar-trailing start, 0px),
-			anchor(--uc-navbar-end start, 0px)
-		) !important;
-
-		/* The strip sits mid-row, away from the window edges. */
-		--toolbar-edge-padding: 0px !important;
-
-		#TabsToolbar-customization-target {
-			align-self: center !important;
-		}
-	}
-
-	#tabbrowser-tabs {
-		min-height: 0 !important;
-	}
-
-	/* #region Window controls */
-
-	> :is(#toolbar-menubar, #TabsToolbar) > .titlebar-buttonbox-container {
+	/* Keep the window controls out of the menu bar. */
+	> #toolbar-menubar > .titlebar-buttonbox-container {
 		display: none !important;
 	}
 
-	/* Place controls in the first row. */
-	:root[customtitlebar]:not([inFullscreen]) & {
-		@container uc-toolbox style(--uc-stacked: 0) {
-			> #nav-bar > .titlebar-buttonbox-container {
-				display: flex !important;
+	> #TabsToolbar {
+		/* The theme sets its own edge padding. */
+		--toolbar-edge-padding: 0px !important;
+
+		/* Overlap row insets when stacked. */
+		margin-block-end: calc(-1 * var(--uc-control-inset)) !important;
+
+		/* Align with nav-bar widgets. */
+		#TabsToolbar-customization-target {
+			padding-inline: var(--uc-toolbar-edge-padding) !important;
+		}
+	}
+
+	/* #region Single row */
+
+	/* Narrow windows and customize mode keep Firefox's own stacked rows. */
+	@media (width > 900px) {
+		:root:not([customizing]) & {
+			position: relative;
+
+			> #nav-bar {
+				/* Paint below the tab strip. */
+				order: -1 !important;
+
+				#urlbar-container {
+					/* Allow the URL bar to shrink. */
+					flex: 0 1 var(--uc-urlbar-width) !important;
+					min-width: 0 !important;
+					width: var(--uc-urlbar-width) !important;
+					margin-inline-end: auto !important;
+					anchor-name: --uc-urlbar;
+				}
+			}
+
+			/* Anchor the first visible widget after the URL bar. */
+			#nav-bar-customization-target
+				> #urlbar-container
+				~ :not([hidden]):not(#urlbar-container ~ :not([hidden]) ~ *) {
+				anchor-name: --uc-navbar-trailing;
+			}
+
+			/* Fallback anchor for an empty nav bar. */
+			> #nav-bar > #PanelUI-button {
+				anchor-name: --uc-navbar-end;
+			}
+
+			> #TabsToolbar {
+				position: absolute !important;
+				position-anchor: --uc-urlbar !important;
+
+				/* Track the address bar in both axes. */
+				inset-block: anchor(start) anchor(end) !important;
+				inset-inline-start: calc(anchor(end) + var(--uc-urlbar-gap)) !important;
+				inset-inline-end: max(
+					anchor(--uc-navbar-trailing start, 0px),
+					anchor(--uc-navbar-end start, 0px)
+				) !important;
+				margin-block-end: 0 !important;
+
+				#TabsToolbar-customization-target {
+					padding-inline: 0 !important;
+				}
+
+				> .titlebar-buttonbox-container {
+					display: none !important;
+				}
 			}
 		}
 
-		@container uc-toolbox style(--uc-stacked: 1) {
-			> #TabsToolbar > .titlebar-buttonbox-container {
-				display: flex !important;
-			}
+		:root[customtitlebar]:not([inFullscreen], [customizing]) & > #nav-bar > .titlebar-buttonbox-container {
+			display: flex !important;
 		}
 	}
+
+	/* #region Window controls */
 
 	@media (-moz-platform: macos) {
 		> #nav-bar > .titlebar-buttonbox-container {
@@ -344,37 +324,6 @@
 		.titlebar-button:focus-visible > .toolbarbutton-icon {
 			outline: var(--focus-outline) !important;
 			outline-offset: var(--focus-outline-inset) !important;
-		}
-	}
-}
-
-/* #region Stacked layout */
-
-@container uc-toolbox style(--uc-stacked: 1) {
-	#navigator-toolbox:not([tabs-hidden]) {
-		> #nav-bar {
-			order: 0 !important;
-
-			#urlbar-container {
-				flex: 1 1 auto !important;
-				width: auto !important;
-
-				/* Restore the default URL bar gap. */
-				margin-inline-end: var(--urlbar-margin-inline) !important;
-			}
-		}
-
-		> #TabsToolbar {
-			position: static !important;
-			flex: 0 0 100% !important;
-
-			/* Overlap row insets. */
-			margin-block-end: calc(-1 * var(--uc-stacked-overlap)) !important;
-
-			/* Align with nav-bar widgets. */
-			#TabsToolbar-customization-target {
-				padding-inline: var(--uc-toolbar-edge-padding) !important;
-			}
 		}
 	}
 }
