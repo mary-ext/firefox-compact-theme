@@ -314,7 +314,7 @@
 /* #region Private browsing indicator */
 
 :root[privatebrowsingmode="temporary"]:not([customizing]) #navigator-toolbox:not([tabs-hidden]) {
-	> #TabsToolbar > :is(.private-browsing-indicator-with-label, .private-browsing-indicator-button) {
+	> #TabsToolbar > .private-browsing-indicator-button {
 		display: none !important;
 	}
 
