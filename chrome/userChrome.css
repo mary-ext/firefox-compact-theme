@@ -201,39 +201,22 @@
 				/* Paint below the tab strip. */
 				order: -1 !important;
 
+				/* The container takes the free space, and the tab strip covers what the URL bar leaves. */
 				#urlbar-container {
-					/* Allow the URL bar to shrink. */
+					margin-inline-end: 0 !important;
+					anchor-name: --uc-urlbar-container;
+				}
+
+				#urlbar {
 					flex: 0 1 var(--uc-urlbar-width) !important;
-					min-width: 0 !important;
-					width: var(--uc-urlbar-width) !important;
-					margin-inline-end: auto !important;
 					anchor-name: --uc-urlbar;
 				}
 			}
 
-			/* Anchor the first visible widget after the URL bar. */
-			#nav-bar-customization-target
-				> #urlbar-container
-				~ :not([hidden]):not(#urlbar-container ~ :not([hidden]) ~ *) {
-				anchor-name: --uc-navbar-trailing;
-			}
-
-			/* Fallback anchor for an empty nav bar. */
-			> #nav-bar > #PanelUI-button {
-				anchor-name: --uc-navbar-end;
-			}
-
 			> #TabsToolbar {
 				position: absolute !important;
-				position-anchor: --uc-urlbar !important;
-
-				/* Track the address bar in both axes. */
-				inset-block: anchor(start) anchor(end) !important;
-				inset-inline-start: calc(anchor(end) + var(--uc-urlbar-gap)) !important;
-				inset-inline-end: max(
-					anchor(--uc-navbar-trailing start, 0px),
-					anchor(--uc-navbar-end start, 0px)
-				) !important;
+				inset-block: anchor(--uc-urlbar-container start) anchor(--uc-urlbar-container end) !important;
+				inset-inline: calc(anchor(--uc-urlbar end) + var(--uc-urlbar-gap)) anchor(--uc-urlbar-container end) !important;
 				margin-block-end: 0 !important;
 
 				#TabsToolbar-customization-target {
@@ -337,12 +320,10 @@
 
 	> #nav-bar > #PanelUI-button {
 		order: 1 !important;
-		anchor-name: none;
 	}
 
 	> #nav-bar > .private-browsing-indicator-button {
 		display: flex !important;
-		anchor-name: --uc-navbar-end;
 	}
 }
 
