@@ -203,6 +203,8 @@
 
 				/* The container takes the free space, and the tab strip covers what the URL bar leaves. */
 				#urlbar-container {
+					/* Reserve room for tabs, so widgets overflow before the strip collapses. */
+					width: calc(var(--uc-urlbar-width) + 150px) !important;
 					margin-inline-end: 0 !important;
 					anchor-name: --uc-urlbar-container;
 				}
